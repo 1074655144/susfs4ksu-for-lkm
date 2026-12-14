@@ -271,10 +271,10 @@ static bool sus_map_hide_vma(struct vm_area_struct *vma, const char *where)
 	if (!sus_map_lookup(inode->i_ino, inode->i_sb->s_dev))
 		return false;
 	atomic_inc(&n_show_hides);
-	pr_info_ratelimited("sus_map: hid %s line (ino=%lu dev=%lu uid=%u)\n",
-			    where, inode->i_ino,
-			    (unsigned long)inode->i_sb->s_dev,
-			    current_uid().val);
+	SUSFS_LOGI_RL("sus_map: hid %s line (ino=%lu dev=%lu uid=%u)\n",
+		      where, inode->i_ino,
+		      (unsigned long)inode->i_sb->s_dev,
+		      current_uid().val);
 	return true;
 }
 
@@ -483,9 +483,9 @@ static bool sus_map_walk_answer(struct kprobe *kp, struct pt_regs *regs,
     }
 
     atomic_inc(&n_walk_skip);
-    pr_info_ratelimited("sus_map: skipped %s walk for ino=%lu dev=%lu uid=%u\n",
-                        kp->symbol_name, inode->i_ino,
-                        (unsigned long)inode->i_sb->s_dev, current_uid().val);
+    SUSFS_LOGI_RL("sus_map: skipped %s walk for ino=%lu dev=%lu uid=%u\n",
+                  kp->symbol_name, inode->i_ino,
+                  (unsigned long)inode->i_sb->s_dev, current_uid().val);
     /* Both primitives return int 0 for "walked, nothing wrong" and both callers expect
      * that from a skipped walk (upstream's own skip leaves the same value).  Leaving
      * x0 = mm would turn pagemap_read()'s `ret` into a kernel pointer handed to read(2). */
@@ -802,8 +802,8 @@ static int sus_map_maplink_ret(struct kretprobe_instance *ri, struct pt_regs *re
         atomic_inc(&n_map_files_putfail);
         return 0;
     }
-    pr_info_ratelimited("sus_map: hid map_files symlink to ino=%lu (uid=%u)\n",
-                        inode->i_ino, current_uid().val);
+    SUSFS_LOGI_RL("sus_map: hid map_files symlink to ino=%lu (uid=%u)\n",
+                  inode->i_ino, current_uid().val);
     regs_set_return_value(regs, (unsigned long)(long)-ENOENT);
     return 0;
 }

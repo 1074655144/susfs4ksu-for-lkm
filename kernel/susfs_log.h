@@ -24,4 +24,15 @@ bool susfs_log_enabled(void);
 			pr_info(fmt, ##__VA_ARGS__);			\
 	} while (0)
 
+/* Same channel, but rate-limited: for paths a single app can drive thousands of times a
+ * second (sus_map hide decisions).  pr_info_ratelimited() alone is not enough - the budget
+ * is per call site, and three sites still put tens of lines per second into a 5000-line ring
+ * buffer, so the boot log of a crash that happens 20 minutes in is already gone.  Gated by
+ * the same switch, so the counters in map_stat stay the way to watch this when it is off. */
+#define SUSFS_LOGI_RL(fmt, ...)						\
+	do {								\
+		if (susfs_log_enabled())				\
+			pr_info_ratelimited(fmt, ##__VA_ARGS__);	\
+	} while (0)
+
 #endif
