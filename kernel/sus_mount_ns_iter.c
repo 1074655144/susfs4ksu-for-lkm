@@ -45,16 +45,26 @@ struct sus_mount_ns_iter *sus_mount_ns_iter_begin(struct mnt_namespace *ns)
 	if (!iter)
 		return NULL;
 	iter->ns = ns;
-	rcu_read_lock();
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+	/* namespace_sem is taken BEFORE rcu_read_lock().  down_read() can sleep, and
+	 * sleeping inside an RCU read-side critical section trips
+	 * rcu_note_context_switch() (WARNING at kernel/rcu/tree_plugin.h:332) and, worse,
+	 * parks the current grace period for as long as the reader is blocked - measured
+	 * on this device at boot inside sus_mount_learn_work
+	 * (down_read -> rwsem_down_read_slowpath -> schedule -> rcu_note_context_switch).
+	 * Waiting outside RCU is safe here: every caller keeps @ns alive across the call
+	 * (sus_mount_defer_learn_ns() takes its own reference, sus_mount_scan_ns() walks
+	 * @current's own namespace), and the mount tree itself is still covered because
+	 * both locks are held for the whole walk - only the acquisition order changed. */
 	if (!sus_mount_ns_sem) {
-		rcu_read_unlock();
 		kfree(iter);
 		return NULL;
 	}
 	down_read(sus_mount_ns_sem);
+	rcu_read_lock();
 	iter->pos = rb_first(&ns->mounts);
 #else
+	rcu_read_lock();
 	spin_lock(&ns->ns_lock);
 	iter->pos = ns->list.next;
 #endif
@@ -108,10 +118,13 @@ void sus_mount_ns_iter_end(struct sus_mount_ns_iter *iter)
 	if (!iter)
 		return;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+	/* Mirror of the acquisition order in _begin(): drop RCU first, then the
+	 * semaphore - up_read() can schedule, which must not happen inside RCU either. */
+	rcu_read_unlock();
 	up_read(sus_mount_ns_sem);
 #else
 	spin_unlock(&iter->ns->ns_lock);
-#endif
 	rcu_read_unlock();
+#endif
 	kfree(iter);
 }
