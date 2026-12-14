@@ -347,6 +347,18 @@ static void __exit susfs_exit(void)
 {
     susfs_layers_down((int)ARRAY_SIZE(susfs_layers) - 1);
     susfs_hook_engine_exit();
+
+    /* struct module's exit is void (*)(void), so module_exit() cannot refuse the
+     * unload; an entry that is still ours is logged here, loudly, and the fix is a
+     * reboot.  fp_restore_entry() has already tried the saved value and the kernel's
+     * own symbol, so reaching this line means the table word itself refused every
+     * write, which is a kernel problem rather than something a module can paper over. */
+    if (!susfs_fp_restore_clean())
+        pr_err("susfs_guard_lkm: %u syscall entr%s could not be restored and still point%s into this module - REBOOT REQUIRED\n",
+               susfs_fp_restore_failures(),
+               susfs_fp_restore_failures() == 1 ? "y" : "ies",
+               susfs_fp_restore_failures() == 1 ? "s" : "");
+
     SUSFS_LOGI("susfs_guard_lkm: exit\n");
 }
 

@@ -67,6 +67,14 @@ void susfs_fp_remove(struct susfs_fp_hook *h);
  * may go away (i.e. once, after all entries are restored). */
 void susfs_fp_drain(void);
 
+/* Unload safety.  Every entry susfs_fp_remove() writes back is read back and
+ * retried once; a restore that still does not stick is counted here so module
+ * exit can refuse to free the text the entry points at (a table entry left
+ * pointing into a freed module is an IABT fault on the next call through it,
+ * not an error the caller sees). */
+unsigned int susfs_fp_restore_failures(void);
+bool susfs_fp_restore_clean(void);
+
 /* Prints table[nr] next to the plain and the .cfi_jt symbol for one entry. */
 void susfs_fp_dump_entry(int nr, const char *sym);
 
